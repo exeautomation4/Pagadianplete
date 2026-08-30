@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Pagadian Fare Calculator | Bag-ong Taripa (MTFRB Official)</title>
+  <meta name="description" content="Official Pagadian City Tricycle Fare Calculator based on the Authorized Fare Matrix (Bag-ong Taripa). ₱15 first 1km + ₱2 succeeding km with GPS routing & Google Maps.">
+
+  <!-- Mobile Web App & PWA Meta Tags -->
+  <meta name="theme-color" content="#F59E0B">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pagadian Fare">
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- LEFT SIDEBAR / CONTROL PANEL -->
+    <aside class="sidebar">
+      <!-- App Header -->
+      <header class="app-header">
+        <div class="brand-badge">
+          <div class="logo-icon-wrap">
+            <i class="fa-solid fa-motorcycle"></i>
+          </div>
+          <div class="brand-text">
+            <h1>Pagadian <span>FareCalc</span></h1>
+            <div class="brand-subtitle">
+              <span class="dot"></span>
+              <span id="txt-badge-taripa">Bag-ong Taripa Matrix</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-lang-toggle" class="icon-btn lang-toggle-btn" title="Toggle Language (Bisaya / English)">
+            <i class="fa-solid fa-language"></i> <span id="current-lang-code">CEB</span>
+          </button>
+          <button id="btn-theme-toggle" class="icon-btn" title="Toggle Theme (Dark / Light)">
+            <i class="fa-solid fa-moon"></i>
+          </button>
+          <button id="btn-info-modal" class="icon-btn" title="Rules & Tricycle Trivia">
+            <i class="fa-solid fa-circle-info"></i>
+          </button>
+          <button id="btn-admin-modal" class="icon-btn" title="Admin Panel (Edit Minimum Fare & Rates)">
+            <i class="fa-solid fa-gear"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Sidebar Body Content -->
+      <div class="sidebar-body">
+
+        <!-- Taripa Official Rates Banner -->
+        <div class="taripa-badge-banner">
+          <div class="taripa-badge-info">
+            <div class="taripa-badge-icon">
+              🛺
+            </div>
+            <div class="taripa-badge-text">
+              <div class="title" id="txt-taripa-banner-title">₱15.00 1st km + ₱2.00/km</div>
+              <div class="rules" id="txt-taripa-banner-sub">Student / Senior / PWD: ₱3.00 Discount</div>
+            </div>
+          </div>
+          <button id="btn-open-matrix" class="btn-matrix-view">
+            <i class="fa-solid fa-table-list"></i> <span id="txt-btn-view-matrix">Taripa Table</span>
+          </button>
+        </div>
+
+        <!-- Origin & Destination Inputs Card -->
+        <div class="route-selector-card">
+          <button id="btn-swap-route" class="swap-route-btn" title="Swap Origin & Destination">
+            <i class="fa-solid fa-arrow-down-up-across-line"></i>
+          </button>
+
+          <div class="route-inputs-wrapper">
+            <div class="route-line-connector"></div>
+
+            <!-- ORIGIN INPUT -->
+            <div class="input-group">
+              <div class="input-label-row">
+                <label class="input-label">
+                  <span class="pin-dot green"></span>
+                  <span id="txt-origin-label">Gigikanan (Origin)</span>
+                </label>
+                <div class="input-actions-tiny">
+                  <button id="btn-my-loc" class="link-btn-tiny" title="Use current GPS location">
+                    <i class="fa-solid fa-crosshairs"></i> <span id="txt-btn-gps">My GPS</span>
+                  </button>
+                </div>
+              </div>
+              <div class="input-field-wrap">
+                <input type="text" id="input-origin" placeholder="Select origin or click on map..." autocomplete="off">
+                <button class="input-clear-btn" id="btn-clear-origin"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="autocomplete-list" id="origin-autocomplete"></div>
+            </div>
+
+            <!-- DESTINATION INPUT -->
+            <div class="input-group">
+              <div class="input-label-row">
+                <label class="input-label">
+                  <span class="pin-dot red"></span>
+                  <span id="txt-dest-label">Padulngan (Destination)</span>
+                </label>
+              </div>
+              <div class="input-field-wrap">
+                <input type="text" id="input-dest" placeholder="Search destination or click map..." autocomplete="off">
+                <button class="input-clear-btn" id="btn-clear-dest"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <div class="autocomplete-list" id="dest-autocomplete"></div>
+            </div>
+          </div>
+
+          <!-- Quick Landmark Chips -->
+          <div class="quick-chips-wrapper">
+            <div class="quick-chips-label" id="txt-popular-hubs">Quick Select Hubs:</div>
+            <div class="quick-chips-list">
+              <button class="chip-btn" data-landmark-id="c3_dunkin"><i class="fa-solid fa-circle-dot"></i> C3 Dunkin</button>
+              <button class="chip-btn" data-landmark-id="agora_market"><i class="fa-solid fa-basket-shopping"></i> Agora</button>
+              <button class="chip-btn" data-landmark-id="san_pedro"><i class="fa-solid fa-bridge"></i> San Pedro</button>
+              <button class="chip-btn" data-landmark-id="airport"><i class="fa-solid fa-plane"></i> Airport</button>
+              <button class="chip-btn" data-landmark-id="scc"><i class="fa-solid fa-graduation-cap"></i> SCC</button>
+              <button class="chip-btn" data-landmark-id="ibt_dao"><i class="fa-solid fa-bus"></i> IBT Dao</button>
+              <button class="chip-btn" data-landmark-id="danlugan_terminal"><i class="fa-solid fa-shop"></i> Danlugan</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRIP OPTIONS: PASSENGERS & DISCOUNT -->
+        <div class="options-grid">
+          <!-- Passenger Count -->
+          <div class="option-card">
+            <div class="option-label">
+              <span id="txt-passengers-label">Pasahero (Passengers)</span>
+              <i class="fa-solid fa-users" style="color: var(--primary);"></i>
+            </div>
+            <div class="passenger-stepper">
+              <button class="step-btn" id="btn-pax-minus" aria-label="Decrease Passengers">-</button>
+              <span class="pax-display" id="pax-count-display">1 <span style="font-size: 0.72rem; font-weight: normal; color: var(--text-muted);">pax</span></span>
+              <button class="step-btn" id="btn-pax-plus" aria-label="Increase Passengers">+</button>
+            </div>
+          </div>
+
+          <!-- Special Discount (Student / Senior / PWD) -->
+          <div class="option-card">
+            <div class="option-label">
+              <span id="txt-discount-label">Diskwento (Discount)</span>
+              <i class="fa-solid fa-id-card" style="color: var(--accent);"></i>
+            </div>
+            <label class="discount-toggle-wrap">
+              <div>
+                <div class="discount-text" id="txt-discount-name">Student/Senior/PWD</div>
+                <div class="discount-subtext">-₱3.00 off / pax</div>
+              </div>
+              <div class="custom-switch">
+                <input type="checkbox" id="check-discount">
+                <span class="slider"></span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- LIVE FARE CALCULATION CARD -->
+        <div class="fare-result-card">
+          <div class="fare-top-row">
+            <span class="fare-badge" id="txt-fare-badge">Estimated Fare</span>
+            <span class="fare-route-dist" id="fare-dist-display">
+              <i class="fa-solid fa-route"></i> <span id="val-dist">0.0 km</span> • <span id="val-time">0 min</span>
+            </span>
+          </div>
+
+          <div class="fare-main-display">
+            <div style="display: flex; align-items: baseline; gap: 4px;">
+              <span class="fare-currency">₱</span>
+              <span class="fare-amount" id="val-total-fare">15.00</span>
+            </div>
+            <div class="fare-per-person">
+              <div id="txt-per-person-label">Per Person:</div>
+              <strong id="val-per-person-fare">₱15.00</strong>
+            </div>
+          </div>
+
+          <!-- Step-by-Step Breakdown -->
+          <div class="fare-breakdown-box">
+            <div class="breakdown-row">
+              <span id="txt-breakdown-base">First 1.0 km Base Rate:</span>
+              <span class="breakdown-val" id="val-breakdown-base">₱15.00</span>
+            </div>
+            <div class="breakdown-row">
+              <span id="txt-breakdown-succeeding">Succeeding Distance (<span id="val-succ-km">0</span> km × ₱2.00):</span>
+              <span class="breakdown-val" id="val-breakdown-succ">₱0.00</span>
+            </div>
+            <div class="breakdown-row discount-row" id="row-discount" style="display: none;">
+              <span id="txt-breakdown-discount">Student/Senior/PWD Discount:</span>
+              <span class="breakdown-val" id="val-breakdown-discount">-₱3.00</span>
+            </div>
+            <div class="breakdown-row highlight">
+              <span id="txt-breakdown-pax-mult">Total for <span id="val-pax-summary">1</span> Passenger(s):</span>
+              <span class="breakdown-val" id="val-breakdown-grand">₱15.00</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="fare-actions-grid">
+            <button id="btn-open-gmaps" class="action-btn btn-gmaps" style="width: 100%;">
+              <i class="fa-brands fa-google"></i> <span id="txt-btn-gmaps">Open in Google Maps</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- MTFRB Passenger Hotline & Dispute Assistant -->
+        <div class="hotline-mini-card">
+          <div class="hotline-info">
+            <i class="fa-solid fa-phone-volume hotline-icon"></i>
+            <div class="hotline-text">
+              <div class="hotline-title">MTFRB Hotline</div>
+              <a href="tel:0622144434" class="hotline-num" style="color: inherit; text-decoration: none;">(062) 2144-434</a>
+            </div>
+          </div>
+          <button id="btn-open-complaint" class="btn-report-dispute">
+            <i class="fa-solid fa-triangle-exclamation"></i> <span id="txt-btn-dispute">Report Overcharge</span>
+          </button>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- RIGHT MAP PANEL -->
+    <main class="map-wrapper">
+      <div id="map"></div>
+
+      <!-- Floating Controls on Map -->
+      <div class="map-floating-controls">
+        <button id="btn-map-recenter" class="map-control-btn" title="Center on Pagadian City">
+          <i class="fa-solid fa-location-dot"></i> <span id="txt-btn-center">Center</span>
+        </button>
+        <button id="btn-map-layer" class="map-control-btn" title="Change Map Style">
+          <i class="fa-solid fa-layer-group"></i> <span id="txt-map-layer">Style</span>
+        </button>
+      </div>
+
+      <!-- Floating Pin Drop Helper Hint -->
+      <div class="map-hint-banner" id="map-hint">
+        <i class="fa-solid fa-hand-pointer" style="color: var(--primary);"></i>
+        <span id="txt-map-hint">Tap on map to set Pickup (Green) & Destination (Red)</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 1: OFFICIAL BAG-ONG TARIPA TABLE MATRIX
+       ========================================================================== -->
+  <div class="modal-overlay" id="modal-taripa">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <i class="fa-solid fa-table-list" style="color: var(--primary); font-size: 1.3rem;"></i>
+          <h2>Authorized Fare Matrix (Bag-ong Taripa)</h2>
+        </div>
+        <button class="modal-close-btn" data-close-modal="modal-taripa"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <!-- Filter Tabs & Search -->
+        <div class="matrix-filter-bar">
+          <input type="text" id="matrix-search" class="matrix-search-input" placeholder="Search destination (e.g. Airport, Danlugan, Manga, Dao)...">
+          <div class="matrix-tabs">
+            <button class="matrix-tab-btn active" data-hub="all">All Hubs</button>
+            <button class="matrix-tab-btn" data-hub="C3">From C3</button>
+            <button class="matrix-tab-btn" data-hub="Agora">From Agora</button>
+            <button class="matrix-tab-btn" data-hub="San Pedro">From San Pedro</button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="taripa-table-wrap">
+          <table class="taripa-table">
+            <thead>
+              <tr>
+                <th>From Terminal</th>
+                <th>Destination</th>
+                <th>Distance</th>
+                <th>Authorized Fare</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="taripa-table-body">
+              <!-- Dynamically populated from data/taripa-data.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 2: OVERCHARGING / FARE DISPUTE REPORT HELPER
+       ========================================================================== -->
+  <div class="modal-overlay" id="modal-complaint">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <i class="fa-solid fa-triangle-exclamation" style="color: var(--danger);"></i>
+          <h2>Isumbong sa MTFRB (Report Overcharging)</h2>
+        </div>
+        <button class="modal-close-btn" data-close-modal="modal-complaint"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px;">
+          Kung gipangayuan ka og sobra sa opisyal nga Bag-ong Taripa, i-rekord ang detalye aron masumbong sa buhatan sa MTFRB o sa hotline: <strong>(062) 2144-434</strong>.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label class="input-label" style="margin-bottom: 4px;">Tricycle Body / Cab Number (Numero sa Tricycle):</label>
+            <input type="text" id="report-body-no" class="matrix-search-input" placeholder="e.g. 1423, 0892" style="width: 100%;">
+          </div>
+          <div>
+            <label class="input-label" style="margin-bottom: 4px;">Pila ang gisingil sa drayber (Actual Charged):</label>
+            <input type="number" id="report-charged-amount" class="matrix-search-input" placeholder="e.g. 50" style="width: 100%;">
+          </div>
+          <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); border-radius: var(--radius-md); padding: 12px;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px;">
+              <span>Opisyal nga Taripa (Authorized):</span>
+              <strong id="report-authorized-val">₱15.00</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 800; color: var(--danger);">
+              <span>Sobra nga Pangayo (Overcharge):</span>
+              <strong id="report-overcharge-diff">₱0.00</strong>
+            </div>
+          </div>
+          <div>
+            <label class="input-label" style="margin-bottom: 4px;">Dugang Detalye / Lugar / Oras:</label>
+            <textarea id="report-notes" class="matrix-search-input" rows="3" placeholder="e.g. Gikan C3 padulong Airport, gibalibaran ang ₱24 nga taripa..."></textarea>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 18px;">
+          <a href="tel:0622144434" class="action-btn" style="background: var(--danger); color: white; flex: 1; text-decoration: none;">
+            <i class="fa-solid fa-phone"></i> Tawag sa Hotline
+          </a>
+          <button id="btn-copy-complaint" class="action-btn btn-receipt" style="flex: 1;">
+            <i class="fa-solid fa-copy"></i> Kopya Report Text
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 4: RULES & INCLINED TRICYCLE TRIVIA
+       ========================================================================== -->
+  <div class="modal-overlay" id="modal-info">
+    <div class="modal-content" style="max-width: 540px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i>
+          <h2>Pagadian Taripa Rules & Info</h2>
+        </div>
+        <button class="modal-close-btn" data-close-modal="modal-info"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <h4 style="color: var(--primary); margin-bottom: 8px; font-size: 0.95rem;">📜 Official MTFRB Ordinances</h4>
+        <ul style="font-size: 0.83rem; color: var(--text-muted); line-height: 1.6; margin-left: 18px; margin-bottom: 16px;">
+          <li><strong>Base Fare:</strong> ₱15.00 for the first kilometer (1.0 km).</li>
+          <li><strong>Succeeding Fare:</strong> ₱2.00 for every succeeding kilometer or fraction thereof.</li>
+          <li><strong>Discount:</strong> ₱3.00 off for Students, Senior Citizens, and PWD.</li>
+          <li><strong>Capacity:</strong> Max 5 passengers per motorized tricycle.</li>
+          <li><strong>Rate Parity:</strong> City proper to upper portion and vice versa are the same rate.</li>
+          <li><strong>Baggage:</strong> Baggage occupying passenger seats are charged at authorized fare.</li>
+          <li><strong>Children:</strong> Children above 3 years old are charged regular fare.</li>
+        </ul>
+
+        <h4 style="color: var(--secondary); margin-bottom: 8px; font-size: 0.95rem;">🛺 The Iconic 25°–40° Slanted Pagadian Tricycle</h4>
+        <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px;">
+          Pagadian City is famously known as the <em>"Little Hong Kong of the South"</em> due to its steep hills and rolling topography. Because of this, Pagadian tricycles are uniquely custom-built with passenger cabins tilted at a 25 to 40-degree upward slant so passengers don't slide off when climbing the city's steep inclines!
+        </p>
+
+        <div style="background: var(--bg-input); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border); font-size: 0.78rem;">
+          <strong>MTFRB Hotline:</strong> <span class="lbl-hotline-num">(062) 2144-434</span><br>
+          <strong>City Mayor:</strong> Hon. Samuel S. Co<br>
+          <strong>MTFRB Chairman:</strong> Hon. Jesuseller M. Duterte
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 4: ADMIN PANEL - FARE CONFIGURATION
+       ========================================================================== -->
+  <div class="modal-overlay" id="modal-admin">
+    <div class="modal-content" style="max-width: 580px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <i class="fa-solid fa-sliders" style="color: var(--primary); font-size: 1.3rem;"></i>
+          <h2>Admin Panel: Fare Matrix Settings</h2>
+        </div>
+        <button class="modal-close-btn" data-close-modal="modal-admin"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- Security Pin View (Unlocked / Locked Toggle) -->
+        <div id="admin-lock-screen" style="display: none; text-align: center; padding: 20px 10px;">
+          <div style="font-size: 2.5rem; color: var(--primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <h3 style="font-size: 1.1rem; margin-bottom: 6px;">Admin Authentication</h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 16px;">
+            Enter Admin PIN to edit fare parameters. Default PIN: <strong>1234</strong>
+          </p>
+          <div style="max-width: 240px; margin: 0 auto 16px;">
+            <input type="password" id="admin-pin-input" class="matrix-search-input" placeholder="Enter PIN (e.g. 1234)" style="text-align: center; letter-spacing: 0.3em; font-size: 1.2rem;" maxlength="8">
+          </div>
+          <button id="btn-admin-unlock" class="action-btn" style="background: var(--primary); color: #0F172A; margin: 0 auto; width: 240px;">
+            <i class="fa-solid fa-unlock"></i> Unlock Settings
+          </button>
+        </div>
+
+        <!-- Admin Configuration Form -->
+        <div id="admin-settings-form">
+          <div style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(2, 132, 199, 0.08) 100%); border: 1px solid var(--border-focus); border-radius: var(--radius-md); padding: 14px; margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+              <span style="font-size: 0.85rem; font-weight: 800; color: var(--primary);">⚙️ Active Fare Formula</span>
+              <span style="font-size: 0.72rem; background: var(--accent); color: white; padding: 2px 8px; border-radius: 12px; font-weight: 700;">Live</span>
+            </div>
+            <div id="admin-formula-preview" style="font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; color: var(--text-main);">
+              ₱15.00 (first 1.0 km) + ₱2.00 / succeeding km
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+            
+            <!-- Minimum Fare Input -->
+            <div class="admin-input-group">
+              <label class="input-label" for="cfg-base-fare">
+                <i class="fa-solid fa-peso-sign" style="color: var(--primary);"></i> Minimum Fare (₱)
+              </label>
+              <div class="input-field-wrap">
+                <input type="number" id="cfg-base-fare" step="0.50" min="1" max="500" value="15.00" style="font-weight: 700; font-family: var(--font-mono);">
+              </div>
+              <span style="font-size: 0.7rem; color: var(--text-sub);">Base price for the initial distance.</span>
+            </div>
+
+            <!-- Succeeding Rate Input -->
+            <div class="admin-input-group">
+              <label class="input-label" for="cfg-succ-rate">
+                <i class="fa-solid fa-route" style="color: var(--secondary);"></i> Succeeding Rate (₱/km)
+              </label>
+              <div class="input-field-wrap">
+                <input type="number" id="cfg-succ-rate" step="0.25" min="0" max="100" value="2.00" style="font-weight: 700; font-family: var(--font-mono);">
+              </div>
+              <span style="font-size: 0.7rem; color: var(--text-sub);">Rate charged per additional km or fraction.</span>
+            </div>
+
+            <!-- Base Distance Threshold -->
+            <div class="admin-input-group">
+              <label class="input-label" for="cfg-base-dist">
+                <i class="fa-solid fa-gauge" style="color: var(--accent);"></i> Base Distance (km)
+              </label>
+              <div class="input-field-wrap">
+                <input type="number" id="cfg-base-dist" step="0.1" min="0.1" max="10" value="1.0" style="font-weight: 700; font-family: var(--font-mono);">
+              </div>
+              <span style="font-size: 0.7rem; color: var(--text-sub);">First kilometer coverage for base fare.</span>
+            </div>
+
+            <!-- Discount Amount -->
+            <div class="admin-input-group">
+              <label class="input-label" for="cfg-discount-val">
+                <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Discount Amount (₱)
+              </label>
+              <div class="input-field-wrap">
+                <input type="number" id="cfg-discount-val" step="0.50" min="0" max="50" value="3.00" style="font-weight: 700; font-family: var(--font-mono);">
+              </div>
+              <span style="font-size: 0.7rem; color: var(--text-sub);">Discount deduction for Student/Senior/PWD.</span>
+            </div>
+
+            <!-- Max Passengers -->
+            <div class="admin-input-group">
+              <label class="input-label" for="cfg-max-pax">
+                <i class="fa-solid fa-users"></i> Max Passenger Capacity
+              </label>
+              <div class="input-field-wrap">
+                <input type="number" id="cfg-max-pax" min="1" max="10" value="5" style="font-weight: 700; font-family: var(--font-mono);">
+              </div>
+              <span style="font-size: 0.7rem; color: var(--text-sub);">Legal limit per tricycle trip.</span>
+            </div>
+
+            <!-- MTFRB Hotline -->
+            <div class="admin-input-group">
+              <label class="input-label" for="cfg-hotline">
+                <i class="fa-solid fa-phone" style="color: var(--danger);"></i> MTFRB Hotline
+              </label>
+              <div class="input-field-wrap">
+                <input type="text" id="cfg-hotline" value="(062) 2144-434" style="font-weight: 700;">
+              </div>
+              <span style="font-size: 0.7rem; color: var(--text-sub);">Contact number for disputes & complaints.</span>
+            </div>
+
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button id="btn-admin-save" class="action-btn" style="background: var(--primary); color: #0F172A; flex: 2; font-size: 0.88rem;">
+              <i class="fa-solid fa-check"></i> Save & Apply Changes
+            </button>
+            <button id="btn-admin-reset" class="action-btn btn-receipt" style="flex: 1; font-size: 0.82rem;" title="Reset to official MTFRB ₱15 / ₱2 standard">
+              <i class="fa-solid fa-rotate-left"></i> Reset Defaults
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Taripa Data -->
+  <script src="data/taripa-data.js"></script>
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
